@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>แยกขยะเกม 💚</title>
+
+<style>
+body{
+  font-family:sans-serif;
+  text-align:center;
+  background:#eafff2;
+}
+
+.card{
+  background:white;
+  width:85%;
+  margin:auto;
+  padding:15px;
+  border-radius:15px;
+  box-shadow:0 3px 10px rgba(0,0,0,0.1);
+}
+
+.trash{
+  font-size:70px;
+  margin:20px;
+}
+
+button{
+  padding:10px;
+  margin:5px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+.green{background:#4caf50;color:white;}
+.blue{background:#2196f3;color:white;}
+.yellow{background:#ffc107;}
+.red{background:#f44336;color:white;}
+
+#game, #result, #stats{display:none;}
+</style>
+</head>
+
+<body>
+
+<!-- 🟢 START -->
+<div id="start" class="card">
+  <h2>🌱 เกมแยกขยะ</h2>
+
+  <input id="name" placeholder="ชื่อ"><br><br>
+
+  <select id="job">
+    <option>นักเรียน</option>
+    <option>นักศึกษา</option>
+    <option>ครู</option>
+    <option>แม่บ้าน/พ่อบ้าน</option>
+  </select><br><br>
+
+  <button onclick="startGame()" class="green">เริ่มเกม</button>
+</div>
+
+<!-- 🎮 GAME -->
+<div id="game" class="card">
+  <h2>🌍 แยกขยะให้ถูก!</h2>
+
+  <div class="trash" id="trash">🍌</div>
+
+  <p>⏱ เวลา: <span id="time">15</span> วิ</p>
+  <p id="msg"></p>
+
+  <button class="green" onclick="answer('organic')">เปียก</button>
+  <button class="blue" onclick="answer('recycle')">รีไซเคิล</button>
+  <button class="yellow" onclick="answer('general')">ทั่วไป</button>
+  <button class="red" onclick="answer('hazard')">อันตราย</button>
+
+  <p>🏆 คะแนน: <span id="score">0</span></p>
+</div>
+
+<!-- 🏆 RESULT -->
+<div id="result" class="card">
+  <h2>🎉 สรุปผล</h2>
+
+  <div id="final"></div>
+
+  <button onclick="showStats()">ดูสถิติทั้งหมด</button>
+</div>
+
+<!-- 📊 STATS -->
+<div id="stats" class="card">
+  <h2>📊 ผู้เล่นทั้งหมด 💚</h2>
+  <div id="list"></div>
+
+  <button onclick="location.reload()">เล่นใหม่</button>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+/* 🔥 Firebase */
+const firebaseConfig = {
+  apiKey: "YOUR_KEY",
+  projectId: "YOUR_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* 🧩 ขยะ 12 แบบ */
+const items = [
+  {emoji:"🍌", type:"organic"},
+  {emoji:"🍉", type:"organic"},
+  {emoji:"🥬", type:"organic"},
+
+  {emoji:"🥤", type:"recycle"},
+  {emoji:"📄", type:"recycle"},
+  {emoji:"📦", type:"recycle"},
+
+  {emoji:"🧴", type:"general"},
+  {emoji:"🧻", type:"general"},
+  {emoji:"🛍️", type:"general"},
+
+  {emoji:"🔋", type:"hazard"},
+  {emoji:"💡", type:"hazard"},
+  {emoji:"🧪", type:"hazard"}
+];
+
+let current;
+let score = 0;
+let time = 15;
+let player;
+
+/* 🎮 START */
+window.startGame = function(){
+
+  player = {
+    name: document.getElementById("name").value,
+    job: document.getElementById("job").value
+  };
+
+  document.getElementById("start").style.display="none";
+  document.getElementById("game").style.display="block";
+
+  newItem();
+  timer();
+};
+
+/* ⏱ TIMER */
+function timer(){
+  let t = setInterval(()=>{
+
+    time--;
+    document.getElementById("time").innerText = time;
+
+    if(time <= 0){
+      clearInterval(t);
+      endGame();
+    }
+
+  },1000);
+}
+
+/* 🎲 ITEM */
+function newItem(){
+  current = items[Math.floor(Math.random()*items.length)];
+  document.getElementById("trash").innerText = current.emoji;
+}
+
+/* 🎯 ANSWER */
+window.answer = function(type){
+
+  if(type === current.type){
+    score++;
+    document.getElementById("msg").innerText = "✅ ถูกต้อง!";
+  } else {
+    document.getElementById("msg").innerText = "❌ ผิด!";
+  }
+
+  document.getElementById("score").innerText = score;
+  newItem();
+};
+
+/* 🏁 END */
+async function endGame(){
+
+  document.getElementById("game").style.display="none";
+  document.getElementById("result").style.display="block";
+
+  document.getElementById("final").innerHTML =
+  `
+  👤 ${player.name}<br>
+  🧑‍💼 ${player.job}<br>
+  🏆 คะแนน: ${score}
+  `;
+
+  await addDoc(collection(db,"scores"),{
+    name: player.name,
+    job: player.job,
+    score: score
+  });
+}
+
+/* 📊 STATS */
+window.showStats = async function(){
+
+  document.getElementById("result").style.display="none";
+  document.getElementById("stats").style.display="block";
+
+  const snap = await getDocs(collection(db,"scores"));
+
+  let html = "";
+
+  snap.forEach(doc=>{
+    let p = doc.data();
+
+    html += `
+      👤 ${p.name} ได้ ${p.score} คะแนน (${p.job})<br>
+    `;
+  });
+
+  document.getElementById("list").innerHTML = html;
+};
+
+</script>
+
+</body>
+</html>
